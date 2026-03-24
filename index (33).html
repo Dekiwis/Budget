@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Budget Flow</title>
+    <script src="https://cdn.jsdelivr.net"></script>
+    <style>
+        :root {
+            --glass: rgba(0, 0, 0, 0.4);
+            --border: rgba(255, 255, 255, 0.12);
+            --accent: #bde0fe;
+            --pastel-dark: #1a1a2e;
+            --pastel-mid: #16213e;
+            --danger: #ff8585;
+        }
+
+        /* Essential Reset & Blue Box Removal */
+        * {
+            -webkit-tap-highlight-color: transparent;
+            outline: none !important;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            background: transparent !important;
+            color: white; font-family: 'Segoe UI', system-ui, sans-serif;
+            overflow: hidden; display: flex; flex-direction: column;
+        }
+
+        /* Background Engine */
+        .bg-master-container {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            z-index: -100; background: #0a0a0a; pointer-events: none;
+        }
+        #secondary-bg { 
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
+            background: linear-gradient(160deg, var(--pastel-dark), var(--pastel-mid)); 
+        }
+        .gradient-overlay { 
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
+            opacity: 0.35; 
+            background: linear-gradient(45deg, #ffafcc, #bde0fe, #ffc8dd, #cdb4db); 
+            background-size: 400% 400%; animation: move 25s ease infinite; 
+        }
+        .blur-overlay { 
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
+            backdrop-filter: blur(60px); -webkit-backdrop-filter: blur(60px); 
+        }
+        @keyframes move { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
+
+        /* Tactile Button Animation */
+        button, .nav-btn, .util-btn {
+            transition: transform 0.1s cubic-bezier(0.4, 0, 0.2, 1), background 0.2s;
+            cursor: pointer;
+            border: 1px solid var(--border);
+            user-select: none;
+        }
+
+        button:active, .nav-btn:active, .util-btn:active {
+            transform: scale(0.92); /* The "Push" Animation */
+        }
+
+        /* Top Nav */
+        nav { 
+            padding: 10px; display: flex; justify-content: center; gap: 6px; 
+            z-index: 60; background: rgba(0,0,0,0.5); border-bottom: 1px solid var(--border); 
+            flex-wrap: wrap;
+        }
+
+        .nav-btn { 
+            background: rgba(255,255,255,0.05); color: white; 
+            padding: 10px 14px; border-radius: 12px; font-size: 11px;
+        }
+
+        .nav-btn.active { 
+            background: var(--accent); color: #000; font-weight: bold; 
+            border-color: var(--accent);
+            box-shadow: 0 0 15px rgba(189, 224, 254, 0.3);
+        }
+
+        /* App Body Layout */
+        .app-body { display: flex; flex: 1; overflow: hidden; position: relative; z-index: 10; }
+
+        /* Sidebar Responsive */
+        .sidebar { 
+            width: 220px; padding: 20px; border-right: 1px solid var(--border); 
+            background: rgba(0,0,0,0.25); backdrop-filter: blur(20px); 
+            display: flex; flex-direction: column; gap: 20px; overflow-y: auto; 
+        }
+
+        .wheel-container { position: relative; width: 120px; height: 120px; margin: 0 auto; flex-shrink: 0; }
+        .wheel-svg { transform: rotate(-90deg); width: 100%; height: 100%; }
+        .wheel-bg { fill: none; stroke: rgba(255,255,255,0.05); stroke-width: 10; }
+        .wheel-progress { fill: none; stroke: var(--accent); stroke-width: 10; stroke-linecap: round; transition: 0.8s ease; }
+        .wheel-text { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; width: 100%; }
+
+        /* Main Workspace */
+        .main-content { flex: 1; padding: 20px; display: flex; justify-content: center; overflow-y: auto; }
+        .container { 
+            width: 100%; max-width: 900px; padding: 25px; 
+            background: var(--glass); border: 1px solid var(--border); 
+            border-radius: 25px; backdrop-filter: blur(20px); align-self: flex-start;
+        }
+
+        .input-group { display: flex; gap: 10px; margin-bottom: 20px; }
+        input { 
+            background: rgba(255,255,255,0.1); border: 1px solid var(--border); 
+            padding: 14px; border-radius: 12px; color: white; font-size: 16px; width: 100%;
+        }
+
+        .item-list li { 
+            background: rgba(255,255,255,0.06); padding: 14px; margin-bottom: 10px; 
+            border-radius: 14px; display: flex; align-items: center; border: 1px solid var(--border); 
+        }
+
+        /* Dashboard Items */
+        .receipt { background: rgba(255,255,255,0.05); padding: 15px; border-radius: 15px; border: 1px dashed var(--border); font-family: monospace; font-size: 12px; }
+        .dashboard-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin-top: 20px;}
+
+        /* Sidebar Utils */
+        .util-btn { background: none; border: 1px solid var(--border); color: white; padding: 10px; border-radius: 10px; font-size: 11px; text-align: center; }
+
+        /* Mobile Adjustments */
+        @media (max-width: 768px) {
+            .app-body { flex-direction: column; overflow-y: auto; }
+            .sidebar { 
+                width: 100%; height: auto; border-right: none; border-bottom: 1px solid var(--border); 
+                flex-direction: row; align-items: center; justify-content: space-around; padding: 15px; 
+            }
+            .sidebar .wheel-container { width: 80px; height: 80px; }
+            .sidebar div:nth-child(3) { width: 40%; }
+            .sidebar div:last-child { display: none; }
+            .main-content { padding: 15px; }
+            .container { padding: 20px; border-radius: 20px; }
+            .dashboard-grid { grid-template-columns: 1fr 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="bg-master-container">
+        <div id="secondary-bg"></div>
+        <div class="gradient-overlay"></div>
+        <div class="blur-overlay"></div>
+    </div>
+
+    <nav>
+        <button class="nav-btn active" onclick="showTab('daily', this)">Daily</button>
+        <button class="nav-btn" onclick="showTab('biweekly', this)">Bi-Wkly</button>
+        <button class="nav-btn" onclick="showTab('monthly', this)">Monthly</button>
+        <button class="nav-btn" onclick="showTab('fun', this)">Fun</button>
+        <button class="nav-btn" onclick="showTab('savings', this)">Save</button>
+        <button class="nav-btn" onclick="showTab('iou', this)">Debt</button>
+        <button class="nav-btn" style="background:rgba(189,224,254,0.2)" onclick="showTab('dashboard', this)">Dash</button>
+    </nav>
+
+    <div class="app-body">
+        <aside class="sidebar">
+            <div class="wheel-container">
+                <svg class="wheel-svg" viewBox="0 0 100 100">
+                    <circle class="wheel-bg" cx="50" cy="50" r="40"></circle>
+                    <circle id="progressWheel" class="wheel-progress" cx="50" cy="50" r="40" stroke-dasharray="251.2" stroke-dashoffset="251.2"></circle>
+                </svg>
+                <div class="wheel-text"><div id="leftoverTotal" style="font-size:12px; font-weight:bold; color:var(--accent);">$0.00</div></div>
+            </div>
+            <div>
+                <span style="font-size:9px; opacity:0.5;">PAYCHECK</span>
+                <input type="number" id="paycheck" placeholder="$" oninput="updateAllTotals(); saveData();">
+            </div>
+            <div style="margin-top:auto; display:flex; flex-direction:column; gap:8px;">
+                <button class="util-btn" onclick="exportData()">Export</button>
+                <button class="util-btn" onclick="document.getElementById('importFile').click()">Import</button>
+                <input type="file" id="importFile" style="display:none" onchange="importData(event)" accept=".json">
+                <button class="util-btn" style="color:var(--danger);" onclick="resetAll()">Reset</button>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <div class="container">
+                <div id="daily" class="content-section">
+                    <div class="input-group">
+                        <input type="text" id="dailyName" placeholder="Item Name">
+                        <input type="number" id="dailyPrice" style="max-width:80px" placeholder="$">
+                        <button onclick="addItem('daily')" style="background:var(--accent); color:black; border:none; padding:0 15px; border-radius:12px; font-weight:bold;">+</button>
+                    </div>
+                    <ul id="dailyList" class="item-list"></ul>
+                </div>
+                <!-- Other Content Sections -->
+                <div id="biweekly" class="content-section" style="display:none;"><div class="input-group"><input type="text" id="biweeklyName" placeholder="Bi-weekly..."><input type="number" id="biweeklyPrice" style="max-width:80px" placeholder="$"><button onclick="addItem('biweekly')" style="background:var(--accent); color:black; border:none; padding:0 15px; border-radius:12px;">+</button></div><ul id="biweeklyList" class="item-list"></ul></div>
+                <div id="monthly" class="content-section" style="display:none;"><div class="input-group"><input type="text" id="monthlyName" placeholder="Sub..."><input type="number" id="monthlyPrice" style="max-width:80px" placeholder="$"><button onclick="addItem('monthly')" style="background:var(--accent); color:black; border:none; padding:0 15px; border-radius:12px;">+</button></div><ul id="monthlyList" class="item-list"></ul></div>
+                <div id="fun" class="content-section" style="display:none;"><div class="input-group"><input type="text" id="funName" placeholder="Fun..."><input type="number" id="funPrice" style="max-width:80px" placeholder="$"><button onclick="addItem('fun')" style="background:var(--accent); color:black; border:none; padding:0 15px; border-radius:12px;">+</button></div><ul id="funList" class="item-list"></ul></div>
+                <div id="savings" class="content-section" style="display:none;"><div class="input-group"><input type="text" id="savingsName" placeholder="Save..."><input type="number" id="savingsPrice" style="max-width:80px" placeholder="$"><button onclick="addItem('savings')" style="background:var(--accent); color:black; border:none; padding:0 15px; border-radius:12px;">+</button></div><ul id="savingsList" class="item-list"></ul></div>
+                <div id="iou" class="content-section" style="display:none;"><div class="input-group"><input type="text" id="iouName" placeholder="I owe..."><input type="number" id="iouPrice" style="max-width:80px" placeholder="$"><button onclick="addItem('iou')" style="background:var(--accent); color:black; border:none; padding:0 15px; border-radius:12px;">+</button></div><ul id="iouList" class="item-list"></ul></div>
+                <div id="dashboard" class="content-section" style="display:none;"><svg viewBox="0 0 100 100" id="pieChart" style="width:180px; height:180px; margin:0 auto; display:block;"></svg><div class="dashboard-grid" id="dashboard-content"></div></div>
+                
+                <div id="footerTotal" style="margin-top:20px; text-align:right; border-top:1px solid var(--border); padding-top:15px;">
+                    <span style="opacity:0.5; font-size:11px;">TOTAL:</span>
+                    <span id="tabTotal" style="font-size:18px; font-weight:bold; color:var(--accent); margin-left:8px;">$0.00</span>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const link = document.createElement('link'); link.rel = 'icon';
+        link.href = 'data:image/svg+xml,<svg xmlns=%22http://www.w3.org viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💰</text></svg>';
+        document.head.appendChild(link);
+
+        let currentTab = 'daily';
+        const TABS = ['daily', 'biweekly', 'monthly', 'fun', 'savings', 'iou'];
+        const COLORS = ['#ffafcc', '#bde0fe', '#ffc8dd', '#cdb4db', '#a2d2ff', '#ffadad'];
+
+        function showTab(id, btn) {
+            currentTab = id;
+            document.querySelectorAll('.content-section').forEach(s => s.style.display = 'none');
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(id).style.display = 'block';
+            btn.classList.add('active');
+            if (id === 'dashboard') { renderDashboard(); document.getElementById('footerTotal').style.display = 'none'; }
+            else { document.getElementById('footerTotal').style.display = 'block'; updateAllTotals(); }
+        }
+
+        function addItem(prefix, name = null, price = null) {
+            const nI = document.getElementById(prefix+'Name'), pI = document.getElementById(prefix+'Price');
+            const n = name || (nI ? nI.value : null), p = price || (pI ? pI.value : null);
+            if (!n || !p) return;
+            const listEl = document.getElementById(prefix+'List');
+            const li = document.createElement('li');
+            li.innerHTML = `<div style='flex:1; display:flex; justify-content:space-between; margin-right:15px; font-size:14px;'><span>${n}</span> <b class='itemPrice'>$${parseFloat(p).toFixed(2)}</b></div>
+                <div style='display:flex; gap:8px;'><button class='util-btn' style='padding:5px 8px;' onclick='edit(this)'>Edit</button>
+                <button class='util-btn' style='padding:5px 8px; color:var(--danger)' onclick='this.closest("li").remove(); updateAllTotals(); saveData();'>✕</button></div>`;
+            listEl.appendChild(li);
+            if(!name && nI) nI.value = ''; if(!price && pI) pI.value = '';
+            updateAllTotals(); saveData();
+        }
+
+        function edit(btn) {
+            const li = btn.closest('li'), nEl = li.querySelector('span'), pEl = li.querySelector('.itemPrice');
+            const n = prompt("Name:", nEl.innerText), p = prompt("Price:", pEl.innerText.replace('$',''));
+            if (n && p) { nEl.innerText = n; pEl.innerText = `$${parseFloat(p).toFixed(2)}`; updateAllTotals(); saveData(); }
+        }
+
+        function updateAllTotals() {
+            let grand = 0;
+            TABS.forEach(tab => {
+                const listEl = document.getElementById(tab+'List');
+                if (listEl) {
+                    const prices = Array.from(listEl.querySelectorAll('.itemPrice')).map(el => parseFloat(el.innerText.replace('$','')));
+                    const sub = prices.reduce((a, b) => a + b, 0);
+                    if (tab === currentTab) document.getElementById('tabTotal').innerText = `$${sub.toFixed(2)}`;
+                    grand += sub;
+                }
+            });
+            const paycheck = parseFloat(document.getElementById('paycheck').value) || 0;
+            const left = paycheck - grand;
+            document.getElementById('leftoverTotal').innerText = `$${left.toFixed(2)}`;
+            const pct = paycheck > 0 ? Math.min(grand / paycheck, 1) : 0;
+            document.getElementById('progressWheel').style.strokeDashoffset = 251.2 - (pct * 251.2);
+        }
+
+        function renderDashboard() {
+            const container = document.getElementById('dashboard-content');
+            const pie = document.getElementById('pieChart');
+            container.innerHTML = ''; pie.innerHTML = '';
+            let total = 0;
+            const data = TABS.map(tab => {
+                const listEl = document.getElementById(tab+'List');
+                const sum = listEl ? Array.from(listEl.querySelectorAll('.itemPrice')).reduce((a, b) => a + parseFloat(b.innerText.replace('$','')), 0) : 0;
+                total += sum; return { name: tab, value: sum };
+            }).filter(d => d.value > 0);
+            let cumulative = 0;
+            data.forEach((d, i) => {
+                const receipt = document.createElement('div'); receipt.className = 'receipt';
+                receipt.innerHTML = `<div style='font-size:9px; opacity:0.6; color:${COLORS[i % COLORS.length]};'>${d.name.toUpperCase()}</div><div style='font-size:14px; font-weight:bold;'>$${d.value.toFixed(2)}</div>`;
+                container.appendChild(receipt);
+                const startX = Math.cos(2 * Math.PI * cumulative / total - Math.PI / 2) * 45 + 50;
+                const startY = Math.sin(2 * Math.PI * cumulative / total - Math.PI / 2) * 45 + 50;
+                cumulative += d.value;
+                const endX = Math.cos(2 * Math.PI * cumulative / total - Math.PI / 2) * 45 + 50;
+                const endY = Math.sin(2 * Math.PI * cumulative / total - Math.PI / 2) * 45 + 50;
+                const path = document.createElementNS("http://www.w3.org", "path");
+                path.setAttribute("d", `M 50 50 L ${startX} ${startY} A 45 45 0 ${d.value / total > 0.5 ? 1 : 0} 1 ${endX} ${endY} Z`);
+                path.setAttribute("fill", COLORS[i % COLORS.length]); pie.appendChild(path);
+            });
+        }
+
+        function saveData() {
+            const data = { paycheck: document.getElementById('paycheck').value, lists: {} };
+            TABS.forEach(t => {
+                const listEl = document.getElementById(t+'List');
+                if (listEl) {
+                    data.lists[t] = Array.from(listEl.querySelectorAll('li')).map(li => ({
+                        n: li.querySelector('span').innerText,
+                        p: li.querySelector('.itemPrice').innerText.replace('$','')
+                    }));
+                }
+            });
+            localStorage.setItem('budget_flow_mobile_final', JSON.stringify(data));
+        }
+
+        function loadData() {
+            const saved = localStorage.getItem('budget_flow_mobile_final');
+            if (saved) {
+                const data = JSON.parse(saved);
+                document.getElementById('paycheck').value = data.paycheck || "";
+                if (data.lists) {
+                    Object.keys(data.lists).forEach(t => {
+                        const listEl = document.getElementById(t+'List');
+                        if (listEl) { listEl.innerHTML = ''; data.lists[t].forEach(i => addItem(t, i.n, i.p)); }
+                    });
+                }
+            }
+            updateAllTotals();
+        }
+
+        function resetAll() { if(confirm("Clear everything?")) { TABS.forEach(t => { const l = document.getElementById(t+'List'); if(l) l.innerHTML = ''; }); updateAllTotals(); saveData(); } }
+
+        function importData(e) {
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                try {
+                    const parsed = JSON.parse(ev.target.result);
+                    let normalized = { paycheck: parsed.paycheck || 0, lists: parsed.lists || parsed };
+                    localStorage.setItem('budget_flow_mobile_final', JSON.stringify(normalized));
+                    location.reload();
+                } catch (err) { alert("Invalid budget file."); }
+            };
+            if (e.target.files) reader.readAsText(e.target.files);
+        }
+
+        function exportData() {
+            const data = localStorage.getItem('budget_flow_mobile_final');
+            const blob = new Blob([data], {type:'application/json'});
+            const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'budget.json'; a.click();
+        }
+
+        window.onload = () => { 
+            loadData(); 
+            TABS.forEach(id => { 
+                const list = document.getElementById(id+'List'); 
+                if(list) new Sortable(list, { animation:150, onEnd: () => { updateAllTotals(); saveData(); } }); 
+            }); 
+        };
+    </script>
+</body>
+</html>
